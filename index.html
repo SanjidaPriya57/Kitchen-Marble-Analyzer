@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Floor Visualizer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f5f4f0; color: #1a1a1a; min-height: 100vh; }
+  .container { max-width: 760px; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { font-size: 1.6rem; font-weight: 600; margin-bottom: 0.3rem; }
+  .subtitle { color: #666; font-size: 0.9rem; margin-bottom: 2rem; }
+
+  .card { background: #fff; border-radius: 12px; border: 1px solid #e8e6e0; padding: 1.5rem; margin-bottom: 1.25rem; }
+
+  .upload-zone { border: 2px dashed #d0cdc5; border-radius: 10px; padding: 2.5rem 1rem; text-align: center; cursor: pointer; transition: background 0.2s; }
+  .upload-zone:hover { background: #f9f8f5; }
+  .upload-icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+  .upload-zone p { font-size: 0.9rem; color: #888; margin-top: 0.4rem; }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .img-wrap { border-radius: 10px; overflow: hidden; border: 1px solid #e0ddd6; background: #f0ede8; position: relative; min-height: 200px; display: flex; align-items: center; justify-content: center; }
+  .img-tag { position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 600; background: rgba(0,0,0,0.5); color: #fff; padding: 2px 8px; border-radius: 4px; letter-spacing: 0.05em; }
+  .img-wrap img { display: block; width: 100%; height: 220px; object-fit: cover; }
+  .placeholder { color: #bbb; font-size: 0.85rem; }
+
+  .label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #888; margin-bottom: 6px; }
+  .opts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .opt { padding: 6px 14px; font-size: 13px; border: 1px solid #ddd; border-radius: 6px; background: #fff; cursor: pointer; transition: all 0.15s; }
+  .opt:hover { background: #f5f4f0; }
+  .opt.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+
+  .product-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem; }
+  .product-name { font-size: 1rem; font-weight: 600; }
+  .product-price { font-size: 0.9rem; color: #555; }
+
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 1.25rem; }
+  button { padding: 9px 18px; font-size: 13px; border-radius: 7px; border: 1px solid #ddd; background: #fff; cursor: pointer; transition: all 0.15s; font-family: inherit; }
+  button:hover { background: #f0ede8; }
+  button.primary { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+  button.primary:hover { background: #333; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .status { font-size: 13px; padding: 0.75rem 1rem; border-radius: 8px; margin-top: 1rem; }
+  .status.processing { background: #faf6e8; color: #7a6010; border: 1px solid #f0e0a0; }
+  .status.success { background: #edf7ed; color: #1e5c1e; border: 1px solid #b8e0b8; }
+  .status.error { background: #fdecea; color: #8b1c1c; border: 1px solid #f5c0bb; }
+
+  .step-list { list-style: none; padding: 0; }
+  .step-list li { font-size: 13px; color: #888; padding: 3px 0; }
+  .step-list li.done { color: #2a7a2a; }
+
+  @media (max-width: 500px) { .row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Floor Visualizer</h1>
+  <p class="subtitle">Upload your kitchen photo and see how a new floor will look</p>
+
+  <!-- Upload -->
+  <div class="card" id="upload-card">
+    <div class="upload-zone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+      <div class="upload-icon">📷</div>
+      <strong>Click to upload your kitchen photo</strong>
+      <p>JPG or PNG · up to 10 MB</p>
+      <input type="file" id="fileInput" accept="image/jpeg,image/png" style="display:none">
+    </div>
+  </div>
+
+  <!-- Preview / Result -->
+  <div class="card" id="preview-card" style="display:none">
+    <div class="row">
+      <div class="img-wrap">
+        <span class="img-tag">BEFORE</span>
+        <img id="beforeImg" src="" alt="Before">
+      </div>
+      <div class="img-wrap" id="afterWrap">
+        <span class="img-tag">AFTER</span>
+        <img id="afterImg" src="" alt="After" style="display:none">
+        <span class="placeholder" id="afterPlaceholder">result will appear here</span>
+      </div>
+    </div>
+
+    <div id="status-box"></div>
+
+    <!-- Options -->
+    <div style="margin-top:1.25rem">
+      <div class="product-row">
+        <span class="product-name">Marble Pro Elite</span>
+        <span class="product-price" id="price-label">$120/m²</span>
+      </div>
+
+      <div style="margin-bottom:1rem">
+        <div class="label">colour</div>
+        <div class="opts" id="color-opts">
+          <button class="opt active" data-val="White">White</button>
+          <button class="opt" data-val="Grey">Grey</button>
+          <button class="opt" data-val="Beige">Beige</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="label">finish</div>
+        <div class="opts" id="finish-opts">
+          <button class="opt active" data-val="Polished">Polished</button>
+          <button class="opt" data-val="Matte">Matte</button>
+          <button class="opt" data-val="Rough">Rough</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="applyBtn" class="primary" onclick="applyVisualization()">Apply to floor</button>
+        <button id="saveBtn" onclick="saveImage()" disabled>💾 Save image</button>
+        <button onclick="resetAll()">↩ New photo</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────────────
+const API_BASE = "http://localhost:8000";  // Change to your deployed URL
+
+const PRICES = { White: 120, Grey: 105, Beige: 95 };
+
+let state = { color: "White", finish: "Polished", imageFile: null, afterSrc: null };
+
+// ── Upload ────────────────────────────────────────────────────────────────
+document.getElementById("fileInput").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (file) handleFile(file);
+});
+
+const dropzone = document.getElementById("dropzone");
+dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.style.background = "#f0ede8"; });
+dropzone.addEventListener("dragleave", () => { dropzone.style.background = ""; });
+dropzone.addEventListener("drop", e => {
+  e.preventDefault();
+  dropzone.style.background = "";
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith("image/")) handleFile(file);
+});
+
+function handleFile(file) {
+  state.imageFile = file;
+  const url = URL.createObjectURL(file);
+  document.getElementById("beforeImg").src = url;
+  document.getElementById("upload-card").style.display = "none";
+  document.getElementById("preview-card").style.display = "block";
+  document.getElementById("afterImg").style.display = "none";
+  document.getElementById("afterPlaceholder").style.display = "block";
+  document.getElementById("saveBtn").disabled = true;
+  state.afterSrc = null;
+  setStatus("", "");
+}
+
+// ── Options ───────────────────────────────────────────────────────────────
+function setupOpts(groupId, stateKey) {
+  document.getElementById(groupId).addEventListener("click", e => {
+    const btn = e.target.closest(".opt");
+    if (!btn) return;
+    document.querySelectorAll(`#${groupId} .opt`).forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state[stateKey] = btn.dataset.val;
+    document.getElementById("price-label").textContent = `$${PRICES[state.color]}/m²`;
+  });
+}
+setupOpts("color-opts", "color");
+setupOpts("finish-opts", "finish");
+
+// ── Apply ─────────────────────────────────────────────────────────────────
+async function applyVisualization() {
+  if (!state.imageFile) return;
+
+  const btn = document.getElementById("applyBtn");
+  btn.disabled = true;
+  document.getElementById("saveBtn").disabled = true;
+
+  setStatus(`
+    <ul class="step-list">
+      <li id="s1">⏳ Uploading image...</li>
+      <li id="s2" style="opacity:0.4">⏳ Detecting floor area...</li>
+      <li id="s3" style="opacity:0.4">⏳ Applying marble texture...</li>
+    </ul>`, "processing");
+
+  try {
+    tick("s1");
+    await delay(400);
+
+    const formData = new FormData();
+    formData.append("file", state.imageFile);
+    formData.append("color", state.color);
+    formData.append("finish", state.finish);
+
+    tick("s2");
+
+    const res = await fetch(`${API_BASE}/visualize/upload`, {
+      method: "POST",
+      body: formData,
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "Server error");
+    }
+
+    tick("s3");
+    const data = await res.json();
+
+    const afterSrc = `data:image/jpeg;base64,${data.after_base64}`;
+    state.afterSrc = afterSrc;
+
+    document.getElementById("afterImg").src = afterSrc;
+    document.getElementById("afterImg").style.display = "block";
+    document.getElementById("afterPlaceholder").style.display = "none";
+
+    setStatus(`✅ Done! ${data.color} · ${data.finish} · $${data.price_per_m2}/m²`, "success");
+    document.getElementById("saveBtn").disabled = false;
+
+  } catch (err) {
+    setStatus(`❌ ${err.message}`, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ── Save ──────────────────────────────────────────────────────────────────
+function saveImage() {
+  if (!state.afterSrc) return;
+  const a = document.createElement("a");
+  a.href = state.afterSrc;
+  a.download = `marble-${state.color.toLowerCase()}-${state.finish.toLowerCase()}.jpg`;
+  a.click();
+}
+
+// ── Reset ─────────────────────────────────────────────────────────────────
+function resetAll() {
+  state = { color: "White", finish: "Polished", imageFile: null, afterSrc: null };
+  document.getElementById("fileInput").value = "";
+  document.getElementById("upload-card").style.display = "block";
+  document.getElementById("preview-card").style.display = "none";
+  document.querySelectorAll(".opt").forEach(b => b.classList.remove("active"));
+  document.querySelector("#color-opts [data-val='White']").classList.add("active");
+  document.querySelector("#finish-opts [data-val='Polished']").classList.add("active");
+  document.getElementById("price-label").textContent = "$120/m²";
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────
+function setStatus(html, type) {
+  const box = document.getElementById("status-box");
+  if (!html) { box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="status ${type}">${html}</div>`;
+}
+
+function tick(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.opacity = "1";
+  el.textContent = "✅ " + el.textContent.replace("⏳ ", "");
+  el.classList.add("done");
+  const next = { s1: "s2", s2: "s3" }[id];
+  if (next) document.getElementById(next).style.opacity = "1";
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>
